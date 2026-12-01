@@ -1,10 +1,11 @@
 #!/usr/bin/python3
-#Version 1.0beta 30.12.2019
+#Version 2 01.12.2026
 import re
 from time import sleep
 import sys
 from subprocess import Popen, PIPE
 import fileinput
+from datetime import datetime
 
 #nur 4 Byte Strings
 def toInt(s):
@@ -56,25 +57,36 @@ def verarbeiteDatenpaket(datenpaket):
 				signalstärke=int(signalstärke,16)-256
 				datenprotokollversion=re.search(r'(?<=[A-F0-9]{52})([A-F0-9]{2})',datenpaket).group(0)
 				batteriestatusindikator=re.search(r'(?<=[A-F0-9]{56})([A-F0-9]{2})',datenpaket).group(0)
-				pumpenkennung=re.search(r'(?<=[A-F0-9]{58})([A-F0-9]{4})',datenpaket).group(0)
-				volumenstromHex=re.search(r'(?<=[A-F0-9]{62})([A-F0-9]{4})',datenpaket).group(0)
-				volumenstrom=round(toInt(volumenstromHex) / 6.5534)
-				förderhöheHex=re.search(r'(?<=[A-F0-9]{66})([A-F0-9]{4})',datenpaket).group(0)
-				förderhöhe=round(toInt(förderhöheHex) / 3276.7,2)
-				unbekannt1=re.search(r'(?<=[A-F0-9]{70})([A-F0-9]{2})',datenpaket).group(0)
+				pumpenkennung=re.search(r'(?<=[A-F0-9]{58})([A-F0-9]{6})',datenpaket).group(0)
+				volumenstromHex=re.search(r'(?<=[A-F0-9]{64})([A-F0-9]{4})',datenpaket).group(0)
+				volumenstromInt=int.from_bytes(bytes.fromhex(volumenstromHex),"big",signed=True)
+				
+				förderhöheHex=re.search(r'(?<=[A-F0-9]{68})([A-F0-9]{4})',datenpaket).group(0)
+				förderhöheInt=int.from_bytes(bytes.fromhex(förderhöheHex),"big",signed=True)
+				
+				# Versionsabhängiger Skalierungsfaktor
+				if int(datenprotokollversion,16) >= 5:
+					volumenstrom=round(volumenstromInt / 3.2767,1)
+					förderhöhe=round(förderhöheRaw / 1638.35,3)
+				else:
+					volumenstrom=round(volumenstromInt / 6.5534,1)
+					förderhöhe=round(förderhöheInt / 3276.7,3)
+				
 				pumpenmodus=re.search(r'(?<=[A-F0-9]{72})([A-F0-9]{2})',datenpaket).group(0)
 				temperatur=int(re.search(r'(?<=[A-F0-9]{74})([A-F0-9]{2})',datenpaket).group(0),16)
-				unbekannt2=re.search(r'(?<=[A-F0-9]{76})([A-F0-9]{4})',datenpaket).group(0)
-				unbekannt3=re.search(r'(?<=[A-F0-9]{80})([A-F0-9]{8})',datenpaket).group(0)
-				unbekannt3=re.sub(r'([0-9A-F]{2})',r'\1 ',unbekannt3)
+				eepromAdresseHex=re.search(r'(?<=[A-F0-9]{76})([A-F0-9]{4})',datenpaket).group(0)
+				eepromAdresse=int(eepromAdresseHex,16)
+				eepromDaten=re.search(r'(?<=[A-F0-9]{80})([A-F0-9]{8})',datenpaket).group(0)
+				eepromDaten=re.sub(r'([0-9A-F]{2})',r'\1 ',eepromDaten)
 				werte="Volumenstrom: " + str(volumenstrom) + "\nFörderhöhe: " + str(förderhöhe)+ " Meter"\
 				"\nPumpentemperatur: " + str(temperatur) + " °C" + \
 				"\nBatteriestatusindikator: " + batteriestatusindikator + \
 				"\nPumpenkennung: " + pumpenkennung + \
 				"\nSignalstärke: " + str(signalstärke) + " dBm" + \
 				"\nDatenprotokollversion: " + datenprotokollversion +  \
-				"\nUnbekannt 1: " + unbekannt1 + "\nPumpenmodus: " + getPumpenmodus(pumpenmodus) + " (" + pumpenmodus + ")" + \
-				"\nUnbekannt 2: " + unbekannt2 + "\nUnbekannt 3: " + unbekannt3 + "\n"
+				"\nPumpenmodus: " + getPumpenmodus(pumpenmodus) + " (" + pumpenmodus + ")" + \
+				"\nEEPROM-Adresse: " + str(eepromAdresse) + "\nEEPROM-Daten: " + eepromDaten + "\n"
+				print(datetime.now().isoformat(timespec="seconds"))
 				print(werte)
 				
 verarbeiteDatenpaket.sequenznummerVorher="0"				
