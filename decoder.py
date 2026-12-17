@@ -67,7 +67,7 @@ def verarbeiteDatenpaket(datenpaket):
 				# Versionsabhängiger Skalierungsfaktor
 				if int(datenprotokollversion,16) >= 5:
 					volumenstrom=round(volumenstromInt / 3.2767,1)
-					förderhöhe=round(förderhöheRaw / 1638.35,3)
+					förderhöhe=round(förderhöheInt / 1638.35,3)
 				else:
 					volumenstrom=round(volumenstromInt / 6.5534,1)
 					förderhöhe=round(förderhöheInt / 3276.7,3)
